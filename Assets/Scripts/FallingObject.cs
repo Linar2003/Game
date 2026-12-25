@@ -1,12 +1,12 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(Collider))]
 
 public class FallingObject : MonoBehaviour
 {
-    [Header("��������� �������")]
-    [Tooltip("������, ���� ������� ������ ����� ���������")]
+    [Header("Настройки падения")]
+    [Tooltip("Высота, ниже которой объект будет уничтожен")]
     public float destroyHeight = -20f;
 
     [HideInInspector] public ObjectSpawner owner;
@@ -17,7 +17,6 @@ public class FallingObject : MonoBehaviour
     {
         rb = GetComponent<Rigidbody>();
 
-        // ��������� ������ ��� ����������� �������
         rb.useGravity = true;
         rb.linearDamping = 0.1f;
         rb.angularDamping = 0.5f;

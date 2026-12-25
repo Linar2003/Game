@@ -23,11 +23,13 @@ public sealed class RoutePlatform : MonoBehaviour
     }
     static readonly List<Placement> plan = new List<Placement>(80);
 
-    // The original spawner still owns the prefab list and the lower boundary.
-    // Replace its timed emission with one complete layout before the first frame.
     public static float PlatformLimit { get; private set; }
     public static float PlayerLimit => PlatformLimit;
     static Material lava;
+    static LaserPatrol patrol;
+
+    public static bool HitLaser(CharacterController player, Vector3 before)
+        => patrol != null && patrol.Advance(player, before);
 
     static void DrawLake()
     {
@@ -93,6 +95,8 @@ public sealed class RoutePlatform : MonoBehaviour
 
     public static void ReleaseMaterials()
     {
+        patrol?.Release();
+        patrol = null;
         if(lava) Destroy(lava);
         if(ice) Destroy(ice);
         if(sky) Destroy(sky);
@@ -109,20 +113,17 @@ public sealed class RoutePlatform : MonoBehaviour
         PlatformLimit=source.destroyHeight;
         var start=Widen("A_Start",16f);
         DrawLake();
-        // The finish block doubles as a climbable face, with its top at +6 m.
         var finish=Widen("B_Finish",27f);
         finish.localScale=new Vector3(27f,110f,finish.localScale.z);
         finish.position=new Vector3(finish.position.x,-49f,finish.position.z);
 
         Winter(start,finish);
-        // Plan before instantiating. No rejected objects enter the physics scene.
         for (int attempt=0; attempt<16; attempt++)
         {
             plan.Clear();
             Scatter(source);
             if (HasChoices()) break;
         }
-        // Equal speeds within each column preserve headroom on every lap.
         foreach (var point in plan)
         {
             int layers=point.kind==0 ? 4 : 3;
@@ -130,10 +131,56 @@ public sealed class RoutePlatform : MonoBehaviour
             for(int i=0;i<layers;i++)
                 Spawn(source,point,rate,i*(FieldHeight+point.size.y)/layers);
         }
+        patrol = new LaserPatrol(PlatformLimit, FieldHeight, FlightLanes(source.transform.position.z));
         Physics.SyncTransforms();
     }
 
-    // Conservative jump budget with a one-metre margin on both landing edges.
+    static (float depth, float width)[] FlightLanes(float zOffset)
+    {
+        var gaps = new List<(float depth, float width)>(Rows);
+        for (int row = 3; row <= Rows; row++)
+        {
+            float back = float.NegativeInfinity, front = float.PositiveInfinity;
+            foreach (var p in plan)
+            {
+                if (p.row < row) back = Mathf.Max(back, p.center.z + p.size.z * .5f);
+                else front = Mathf.Min(front, p.center.z - p.size.z * .5f);
+            }
+            if (front - back > .28f) gaps.Add(((back + front) * .5f, front - back));
+        }
+
+        var selected = new (float depth, float width)[4];
+        var best = new (float depth, float width)[4];
+        float bestCost = float.PositiveInfinity;
+        void Choose(int stage, int start, float previous, float cost)
+        {
+            if (stage == selected.Length)
+            {
+                bestCost = cost;
+                selected.CopyTo(best, 0);
+                return;
+            }
+            for (int i = start; i <= gaps.Count - (selected.Length - stage); i++)
+            {
+                var gap = gaps[i];
+                if (stage == 3 && gap.width < 1.1f) continue;
+                float distance = gap.depth - previous;
+                float tempo = (distance - 40f) / 14f;
+                float offset = (gap.depth - (stage + 1) * 40f) / 21f;
+                float next = cost + tempo * tempo + offset * offset;
+                if (distance < 20f) next += 18f;
+                if (stage != 1) next += gap.width < 1.1f ? 2.9f : Mathf.Max(0, 1.8f - gap.width) * 1.4f;
+                if (next >= bestCost) continue;
+                selected[stage] = (gap.depth + zOffset, gap.width);
+                Choose(stage + 1, i + 1, gap.depth, next);
+            }
+        }
+        Choose(0, 0, 0f, 0f);
+        if (float.IsInfinity(bestCost))
+            throw new System.InvalidOperationException("The course has no clear laser lanes.");
+        return best;
+    }
+
     static bool HasChoices()
     {
         int exits=0, mask=0;
@@ -165,7 +212,6 @@ public sealed class RoutePlatform : MonoBehaviour
         {
             if (row==1 || row==Rows)
             {
-                // All three choices are reachable without touching another platform.
                 for (int i=-1;i<=1;i++)
                     Place(source,row, i*9.75f + Random.Range(-.45f,.45f),
                           row*Step + (row==1 ? -1.4f : 0f) + Random.Range(-.45f,.45f),row==Rows || i!=0 ? Front : 0,false);
@@ -193,8 +239,6 @@ public sealed class RoutePlatform : MonoBehaviour
                 Place(source,row,anchor,z+Random.Range(-1.4f,1.4f),0,false);
                 hasDeck=true;
             }
-            // Scatter outwards from a different origin at each depth. Keep a gap
-            // around the wall run, without committing the player to a lane.
             bool hasClimb=false;
             int firstSide=Random.value<.5f ? -1 : 1;
             for(int pass=0;pass<2;pass++)
@@ -279,7 +323,6 @@ public sealed class RoutePlatform : MonoBehaviour
         pieces.Add(part);
     }
 
-    // Clip both ends of the moving box to the visible region.
     void ApplyHeight(bool teleport)
     {
         float upper=Mathf.Min(top,PlatformLimit+FieldHeight);

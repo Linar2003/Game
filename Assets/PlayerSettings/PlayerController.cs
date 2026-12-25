@@ -27,6 +27,14 @@ public class PlayerController : MonoBehaviour
     [SerializeField] private float jumpForce = 6f;
     [SerializeField] private float gravity = -9.81f;
 
+    [Header("Dash")]
+    [SerializeField] private float dashSpeed = 27f;
+    [SerializeField] private float dashDuration = 0.16f;
+    [SerializeField] private float dashCooldown = 0.85f;
+    private Vector3 dashDirection;
+    private float dashLeft, dashDelay;
+    private bool airJumpReady = true;
+
     [Header("Wall Run")]
     [SerializeField] private LayerMask wallLayer;
     [SerializeField] private float wallCheckDistance = 0.8f;
@@ -107,6 +115,19 @@ public class PlayerController : MonoBehaviour
         if(menu && menu.Playing) RoutePlatform.Advance();
     }
 
+    private void Respawn()
+    {
+        characterController.enabled = false;
+        transform.position = startPoint;
+        characterController.enabled = true;
+        velocity = wallJumpVelocity = rotation = Vector3.zero;
+        climbing = false;
+        airJumpReady = true;
+        dashLeft = dashDelay = 0f;
+        ClearJump();
+        StopWallRun(0f);
+    }
+
     private void Update()
     {
         if (menu && !menu.Playing)
@@ -118,15 +139,7 @@ public class PlayerController : MonoBehaviour
         var keyboard = Keyboard.current;
         if ((menu ? FootHeight <= RoutePlatform.PlayerLimit : transform.position.y < -24f) || (!menu && keyboard != null && keyboard.rKey.wasPressedThisFrame))
         {
-            characterController.enabled = false;
-
-            
-            transform.position = startPoint;
-            characterController.enabled = true;
-            velocity = wallJumpVelocity = rotation = Vector3.zero;
-            climbing = false;
-            ClearJump();
-            StopWallRun(0f);
+            Respawn();
         }
         var mouse = Mouse.current;
         if (keyboard == null) return;
@@ -153,6 +166,7 @@ public class PlayerController : MonoBehaviour
         if (grounded && velocity.y <= 0f)
         {
             wallRunCooldown = 0f;
+            airJumpReady = true;
             groundGrace = EdgeGrace;
             wallGrace = 0f;
         }
@@ -204,7 +218,6 @@ public class PlayerController : MonoBehaviour
         }
         else if (climbing)
         {
-            // Clear the lip without launching the player above the landing.
             if (queuedJump > 0f && moveInput != Vector2.zero)
             {
                 velocity.y = jumpForce;
@@ -212,13 +225,41 @@ public class PlayerController : MonoBehaviour
             }
             else velocity.y = moveInput != Vector2.zero ? 1.5f : 0f;
         }
+        else if (!isWallRunning && queuedJump > 0f && airJumpReady && !grounded)
+        {
+            velocity.y = jumpForce;
+            airJumpReady = false;
+            ClearJump();
+        }
         climbing = climbNow;
         if (mouse != null) HandleCamera(mouse);
 
         wallJumpVelocity = Vector3.Lerp(wallJumpVelocity, Vector3.zero, 8f * Time.deltaTime);
         Vector3 motion = (velocity + wallJumpVelocity) * Time.deltaTime;
 
+        dashDelay = Mathf.Max(0f, dashDelay - dt);
+        if (keyboard.eKey.wasPressedThisFrame && dashDelay <= 0f)
+        {
+            Vector3 local = moveInput == Vector2.zero ? Vector3.forward : new Vector3(moveInput.x, 0f, moveInput.y);
+            dashDirection = Quaternion.Euler(0f, rotation.y, 0f) * local;
+            dashLeft = dashDuration;
+            dashDelay = dashCooldown;
+        }
+        if (dashLeft > 0f)
+        {
+            float step = Mathf.Min(dt, dashLeft);
+            motion.x += (dashDirection.x * dashSpeed - velocity.x - wallJumpVelocity.x) * step;
+            motion.z += (dashDirection.z * dashSpeed - velocity.z - wallJumpVelocity.z) * step;
+            dashLeft -= step;
+        }
+
+        Vector3 before = transform.position;
         characterController.Move(motion);
+        if (menu && menu.Playing && RoutePlatform.HitLaser(characterController, before))
+        {
+            Respawn();
+            if (playerCamera) playerCamera.transform.localRotation = Quaternion.identity;
+        }
     }
 
     private void StopWallRun(float cooldown)
@@ -239,12 +280,9 @@ public class PlayerController : MonoBehaviour
         wallRight = Physics.SphereCast(origin, sphereRadius, right, out rightWallHit, wallCheckDistance, wallLayer);
         wallLeft = Physics.SphereCast(origin, sphereRadius, -right, out leftWallHit, wallCheckDistance, wallLayer);
 
-        // A sphere hitting a box corner returns a diagonal normal. Use the flat
-        // side for generated walls so the runner stays parallel to the course.
         if (wallRight) wallRight = ResolveRouteFace(ref rightWallHit, right);
         if (wallLeft) wallLeft = ResolveRouteFace(ref leftWallHit, -right);
 
-        // In an overlap, keep the current side until a jump, then take the closer wall.
         if (wallRight && wallLeft)
         {
             wallRight = keepRight || (!keepLeft && rightWallHit.distance <= leftWallHit.distance);
@@ -297,7 +335,6 @@ public class PlayerController : MonoBehaviour
         var surface = wallRight ? rightWallHit.collider : leftWallHit.collider;
         if (surface.TryGetComponent<RoutePlatform>(out var route) && route.IsWall)
         {
-            // Rise back towards the landing line, without pulling a high runner down.
             float target = surface.bounds.max.y - 12.1f;
             velocity.y = Mathf.Clamp((target - transform.position.y) * 6f, 0f, 7f);
         }
@@ -326,7 +363,6 @@ public class PlayerController : MonoBehaviour
         }
         else if (characterController.isGrounded && velocity.y <= 0f)
         {
-            // Stay in contact even when a platform descends between physics ticks.
             velocity.y = -5f;
         }
         else
@@ -337,7 +373,6 @@ public class PlayerController : MonoBehaviour
 
     private void HandleCamera(Mouse mouse)
     {
-        // Mouse delta already represents displacement. Preserve the original feel at ~350 fps.
         Vector2 mouseDelta = mouse.delta.ReadValue() * (rotateSpeed / 350f) * (menu ? menu.Sensitivity : 1f);
         rotation.y += mouseDelta.x;
         rotation.x = Mathf.Clamp(rotation.x - mouseDelta.y, -90f, 90f);

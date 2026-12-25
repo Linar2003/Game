@@ -1,36 +1,36 @@
-using UnityEngine;
+п»їusing UnityEngine;
 using System.Collections.Generic;
 
 public class ObjectSpawner : MonoBehaviour
 {
-    [Header("Настройки спавна")]
-    [Tooltip("Префаб объекта, который будет падать")]
+    [Header("РќР°СЃС‚СЂРѕР№РєРё СЃРїР°РІРЅР°")]
+    [Tooltip("РџСЂРµС„Р°Р± РѕР±СЉРµРєС‚Р°, РєРѕС‚РѕСЂС‹Р№ Р±СѓРґРµС‚ РїР°РґР°С‚СЊ")]
     public List<GameObject> PrefabObjects = new List<GameObject>();
 
-    [Tooltip("Интервал между спавнами (сек)")]
+    [Tooltip("РРЅС‚РµСЂРІР°Р» РјРµР¶РґСѓ СЃРїР°РІРЅР°РјРё (СЃРµРє)")]
     public float spawnInterval = 1.5f;
 
-    [Tooltip("Случайный разброс интервала")]
+    [Tooltip("РЎР»СѓС‡Р°Р№РЅС‹Р№ СЂР°Р·Р±СЂРѕСЃ РёРЅС‚РµСЂРІР°Р»Р°")]
     public float spawnIntervalVariation = 0.5f;
 
-    [Header("Зона спавна — прямоугольник (коридор)")]
-    [Tooltip("Половина ширины коридора по оси X")]
+    [Header("Р—РѕРЅР° СЃРїР°РІРЅР° вЂ” РїСЂСЏРјРѕСѓРіРѕР»СЊРЅРёРє (РєРѕСЂРёРґРѕСЂ)")]
+    [Tooltip("РџРѕР»РѕРІРёРЅР° С€РёСЂРёРЅС‹ РєРѕСЂРёРґРѕСЂР° РїРѕ РѕСЃРё X")]
     public float halfWidth = 2f;
 
-    [Tooltip("Половина длины коридора по оси Z")]
+    [Tooltip("РџРѕР»РѕРІРёРЅР° РґР»РёРЅС‹ РєРѕСЂРёРґРѕСЂР° РїРѕ РѕСЃРё Z")]
     public float halfLength = 8f;
 
-    [Tooltip("Высота появления объектов относительно спавнера")]
+    [Tooltip("Р’С‹СЃРѕС‚Р° РїРѕСЏРІР»РµРЅРёСЏ РѕР±СЉРµРєС‚РѕРІ РѕС‚РЅРѕСЃРёС‚РµР»СЊРЅРѕ СЃРїР°РІРЅРµСЂР°")]
     public float spawnHeight = 10f;
 
-    [Header("Ограничения")]
-    [Tooltip("Максимум одновременно существующих объектов")]
+    [Header("РћРіСЂР°РЅРёС‡РµРЅРёСЏ")]
+    [Tooltip("РњР°РєСЃРёРјСѓРј РѕРґРЅРѕРІСЂРµРјРµРЅРЅРѕ СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёС… РѕР±СЉРµРєС‚РѕРІ")]
     public int maxObjects = 30;
 
-    [Tooltip("Автоматически удалять объекты, упавшие ниже этой высоты")]
+    [Tooltip("РђРІС‚РѕРјР°С‚РёС‡РµСЃРєРё СѓРґР°Р»СЏС‚СЊ РѕР±СЉРµРєС‚С‹, СѓРїР°РІС€РёРµ РЅРёР¶Рµ СЌС‚РѕР№ РІС‹СЃРѕС‚С‹")]
     public float destroyHeight = -20f;
 
-    [Header("Случайный масштаб (опционально)")]
+    [Header("РЎР»СѓС‡Р°Р№РЅС‹Р№ РјР°СЃС€С‚Р°Р± (РѕРїС†РёРѕРЅР°Р»СЊРЅРѕ)")]
     public bool randomizeScale = false;
     public Vector2 scaleRange = new Vector2(0.8f, 1.3f);
 
@@ -59,7 +59,7 @@ public class ObjectSpawner : MonoBehaviour
     {
         if (PrefabObjects == null)
         {
-            Debug.LogWarning("Не назначен префаб для спавна!");
+            Debug.LogWarning("РќРµ РЅР°Р·РЅР°С‡РµРЅ РїСЂРµС„Р°Р± РґР»СЏ СЃРїР°РІРЅР°!");
             return;
         }
 
@@ -77,14 +77,12 @@ public class ObjectSpawner : MonoBehaviour
            Random.Range(0f, 360f)
        );
 
-        // Случайный масштаб
         if (randomizeScale)
         {
             float s = Random.Range(scaleRange.x, scaleRange.y);
             obj.transform.localScale = Vector3.one * s;
         }
 
-        // Добавляем компонент для автоудаления, если его нет
         if (obj.GetComponent<FallingObject>() == null)
         {
             obj.AddComponent<FallingObject>();
@@ -106,11 +104,9 @@ public class ObjectSpawner : MonoBehaviour
     {
         Vector3 center = transform.position + Vector3.up * spawnHeight;
 
-        // Контур зоны спавна
         Gizmos.color = Color.yellow;
         Gizmos.DrawWireCube(center, new Vector3(halfWidth * 2f, 0.1f, halfLength * 2f));
 
-        // Вертикальные линии по углам — чтобы видеть «столб» коридора
         Vector3[] corners = new Vector3[4]
         {
             new Vector3(-halfWidth, 0, -halfLength),
@@ -127,7 +123,6 @@ public class ObjectSpawner : MonoBehaviour
             Gizmos.DrawLine(worldTop, worldBottom);
         }
 
-        // Плоскость «земли» уничтожения
         Gizmos.color = Color.red;
         Gizmos.DrawWireCube(
             new Vector3(transform.position.x, 1, transform.position.z),

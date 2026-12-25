@@ -45,7 +45,6 @@ half4 frag(V i):SV_Target {
     ice+=.17*rim+.24*veins*saturate(b-.21);
     float snow=cap && i.n.y>0 ? .31 : 0;
     ice=lerp(ice,float3(.85,.97,1),saturate(snow+.83*(1-smoothstep(.02,.12+.24*b,edge))));
-    // Keep the route direction fixed in world space on either side of a run wall.
     float2 q=p;
     if(!cap && _Kind==1 && side) q=p.yx;
     float spacing=_Kind==3?8:6;

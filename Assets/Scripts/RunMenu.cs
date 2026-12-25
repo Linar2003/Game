@@ -180,7 +180,7 @@ public sealed class RunMenu : MonoBehaviour
                 Fill(r,i==0 ? (hot ? Color.white : mint) : (hot ? new Color32(50,74,94,255) : slab));
                 Label(r,i==0 ? "Играть" : "Выход",22,i==0 ? ink : Color.white,TextAnchor.MiddleCenter,true);
             }
-            Label(new Rect(0,641,1280,36),"WASD   Движение       Shift   Бег       Пробел   Прыжок       Esc   Пауза       R   Заново",16,soft,TextAnchor.MiddleCenter);
+            Label(new Rect(0,641,1280,36),"WASD   Движение       Shift   Бег       Пробел ×2   Двойной прыжок       E   Дэш       Esc   Пауза       R   Заново",16,soft,TextAnchor.MiddleCenter);
         } else if (mode == Mode.Running) {
             Fill(new Rect(522,20,236,62),new Color(.02f,.06f,.12f,.88f));
             Fill(new Rect(522,20,5,62),mint);
